@@ -8,6 +8,9 @@ InstantClick.on('change', function () {
             break;
         case "album":
             albumPage();
+        case "artist":
+            artistPage();
+            break;
         default:
             break;
     }

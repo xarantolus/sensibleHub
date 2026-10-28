@@ -9,6 +9,13 @@
         <h2 class="subtitle">
             {{.YearStart}}-{{.YearEnd}}
         </h2>{{end}}
+
+        <div class="field has-addons is-switch artist-sync" data-artist="{{.Name}}">
+            <input class="switch" type="checkbox" id="artist-sync" {{if $.Sync}}checked="checked"{{end}}>
+            <label for="artist-sync">Synchronize this artist</label>
+        </div>
+        <p class="help">Turning this off stops every song by {{.Name}} from being synced to devices and from being suggested, whatever each song says for itself.</p>
+        <div id="artist-sync-notif" class="notification is-danger notif"></div>
     </div>
 </section>
 

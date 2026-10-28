@@ -140,6 +140,9 @@ type artistPage struct {
 	Title string
 
 	Info store.ArtistInfo
+	// Whether songs by this artist are synced. Artists in
+	// `UnsyncedArtists` are not, whatever their songs' own settings.
+	Sync bool
 }
 
 // HandleShowArtist renders the artist page for the artist given in the url
@@ -163,5 +166,6 @@ func (s *server) HandleShowArtist(w http.ResponseWriter, r *http.Request) (err e
 	return s.renderTemplate(w, r, "artist.html", artistPage{
 		Title: artistInfo.Name,
 		Info:  artistInfo,
+		Sync:  s.m.ArtistSynced(artistInfo.Name),
 	})
 }

@@ -62,6 +62,12 @@ ws.onmessage = function (evt) {
         setProgressbar(e.type, e.data)
         lastProgress = e.type;
 
+        // The download panel in the navbar shows the link and the queue, so it
+        // asks for the current state whenever a download starts or ends
+        if (window.downloadStatusChanged) {
+            window.downloadStatusChanged()
+        }
+
         if (location.pathname === "/add" && document.getElementById("searchTerm").value.trim() === "") {
             reload();
         }

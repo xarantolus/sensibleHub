@@ -57,6 +57,24 @@
                     <progress id="main-progress" class="progress is-small" style="display: none;"></progress>
                 </span>
 
+                <div data-no-instant class="navbar-item has-dropdown is-hoverable" id="download-menu" style="display: none;">
+                    <a class="navbar-link">
+                        <span class="bd-emoji">⬇️</span> &nbsp;<span id="download-queued">0</span>
+                    </a>
+
+                    <div class="navbar-dropdown is-right">
+                        <span class="navbar-item" id="download-state">Nothing downloading</span>
+                        <span class="navbar-item overflow-ignore">
+                            <span id="download-url"></span>
+                        </span>
+                        <span class="navbar-item" id="download-queued-text">0 downloads queued after this one</span>
+                        <hr class="navbar-divider">
+                        <span class="navbar-item">
+                            <button class="button is-small is-danger" type="button" id="download-abort" style="display: none;">Abort download</button>
+                        </span>
+                    </div>
+                </div>
+
                 <div class="navbar-item has-dropdown is-hoverable">
                     <a class="navbar-link">
                         More

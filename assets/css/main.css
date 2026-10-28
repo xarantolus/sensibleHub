@@ -232,6 +232,30 @@ a.box:focus, a.box:hover {
     display: none;
 }
 
+/* The download panel in the navbar: its texts wrap and the link is cut off,
+   and on mobile the badge opens the dropdown by marking the item active */
+#download-menu.is-active .navbar-dropdown {
+    display: block;
+}
+
+#download-menu .navbar-dropdown {
+    max-width: 26em;
+}
+
+#download-menu .navbar-dropdown .navbar-item {
+    white-space: initial;
+}
+
+#download-url {
+    font-family: monospace;
+    font-size: 0.85em;
+    word-break: break-all;
+}
+
+.artist-sync {
+    padding-top: 1%;
+}
+
 .title {
     padding-top: 1.5%;
     padding-bottom: 1.5%;

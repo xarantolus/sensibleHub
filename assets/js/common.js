@@ -25,6 +25,8 @@ InstantClick.on('change', function () {
 // Based on https://gist.github.com/duanckham/e5b690178b759603b81c
 // usage(POST): ajax(url, data).post(function(status, obj) { });
 // usage(GET): ajax(url, data).get(function(status, obj) { });
+// usage(PUT): ajax(url, data).put(function(status, obj) { });
+// usage(DELETE): ajax(url).del(function(status, obj) { });
 var ajax = function (url, data) {
     var wrap = function (method, cb) {
         var xhr = new XMLHttpRequest();
@@ -32,7 +34,7 @@ var ajax = function (url, data) {
         xhr.setRequestHeader("X-XHR", "true");
 
         var sendstr = null;
-        if (method === "POST" && data) {
+        if ((method === "POST" || method === "PUT") && data) {
             if ('entries' in data) {
                 sendstr = data;
             } else {
@@ -43,6 +45,12 @@ var ajax = function (url, data) {
 
         xhr.onreadystatechange = function () {
             if (xhr.readyState === 4 && xhr.status > 0) {
+                // The API answers most successful changes with 204, which has no body
+                if (xhr.status === 204 || xhr.responseText.trim() === "") {
+                    cb(xhr.status, {});
+                    return;
+                }
+
                 try {
                     var resp = JSON.parse(xhr.responseText)
                 } catch (e) {
@@ -68,6 +76,12 @@ var ajax = function (url, data) {
         },
         post: function (cb) {
             return wrap("POST", cb);
+        },
+        put: function (cb) {
+            return wrap("PUT", cb);
+        },
+        del: function (cb) {
+            return wrap("DELETE", cb);
         }
     };
 };
