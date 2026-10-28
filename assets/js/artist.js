@@ -8,7 +8,7 @@ function artistPage() {
 
     var artist = container.dataset.artist;
     var toggle = document.getElementById("artist-sync");
-    var notif = document.getElementById("artist-sync-notif");
+    var result = document.getElementById("artist-sync-result");
 
     toggle.addEventListener("change", function () {
         var sync = toggle.checked;
@@ -18,14 +18,15 @@ function artistPage() {
         ajax("/api/v2/artists/" + encodeURIComponent(artist) + "/sync", { sync: sync }).put(function (status, obj) {
             toggle.disabled = false;
 
+            // The switch is the answer, so a successful change adds no text
             if (status === 204) {
-                notif.innerText = sync ? "Songs by this artist are synced again" : "No song by this artist will be synced";
+                result.innerText = "";
                 return;
             }
 
             // The change did not happen, so the switch shows the old state again
             toggle.checked = !sync;
-            notif.innerText = obj.detail || obj.title || obj.message || "Unknown error";
+            result.innerText = obj.detail || obj.title || obj.message || "Unknown error";
         })
     })
 }
