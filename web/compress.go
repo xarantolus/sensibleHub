@@ -54,7 +54,7 @@ func (w *gzipResponseWriter) close() {
 // compressed and served with Range support.
 func compressAPI(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/api/v1/") || r.URL.Path == "/api/v1/events" ||
+		if !strings.HasPrefix(r.URL.Path, "/api/v2/") || r.URL.Path == "/api/v2/events" ||
 			!strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 			next.ServeHTTP(w, r)
 			return

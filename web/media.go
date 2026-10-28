@@ -3,6 +3,8 @@ package web
 import (
 	"bytes"
 	"fmt"
+	"io"
+	"io/fs"
 	"mime"
 	"net/http"
 	"os"
@@ -14,8 +16,9 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// HandleCover serves the cover image for the song with the `songID` given in the URL,
-// or 404 if it has none. If the URL parameter `size` is "small", a preview is sent.
+// HandleCover displays the cover image for the song with the `songID` given in the URL.
+// If the song doesn't have a cover image, it will serve a placeholder image (svg) with an 404 status code.
+// If the URL parameter `size` is "small", a cover preview image will be generated and sent.
 func (s *server) HandleCover(w http.ResponseWriter, r *http.Request) (err error) {
 	v := mux.Vars(r)
 	if v == nil || v["songID"] == "" {
@@ -33,28 +36,34 @@ func (s *server) HandleCover(w http.ResponseWriter, r *http.Request) (err error)
 		}
 	}
 
-	// Browsers keep the image but revalidate it on every use, so an edited cover
-	// shows up without changing the URL; unchanged covers cost a 304.
-	sizeParam := r.URL.Query().Get("size")
-	le := e.LastEdit.UTC().Format(http.TimeFormat)
-	etag := fmt.Sprintf(`"%x-%s"`, e.LastEdit.UnixNano(), strings.ToLower(sizeParam))
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("ETag", etag)
+	// Store the response, but always re-validate. That way, edited images will be seen
+	w.Header().Set("Cache-Control", "no-cache, max-age=0, must-revalidate")
+	w.Header().Set("Pragma", "no-cache")
 
-	// ServeContent checks these too, but only after the preview has been generated,
-	// which is the expensive part.
-	if r.Header.Get("If-None-Match") == etag || (r.Header.Get("If-None-Match") == "" && r.Header.Get("If-Modified-Since") == le) {
+	le := e.LastEdit.UTC().Format(http.TimeFormat)
+
+	// While ServeContent checks this too, the calls to coverGroup.Do are quite expensive and take long.
+	// So if we are able to abort before getting to that point because the browser already has that image,
+	// we can save some resources and make this request *a lot* faster
+	lm := r.Header.Get("If-Modified-Since")
+
+	if lm != "" && lm == le {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 
+	var isMissing bool
+
 	cp := e.CoverPath()
 	if cp == "" {
-		return httpError{StatusCode: http.StatusNotFound, Message: "Song has no cover"}
+		cp = "assets/image-missing.svg"
+		isMissing = true
 	}
 
+	sizeParam := r.URL.Query().Get("size")
+
 	switch {
-	case strings.ToUpper(sizeParam) == "SMALL":
+	case strings.ToUpper(sizeParam) == "SMALL" && !isMissing:
 		coverBytes, format, err := e.CoverPreview()
 		if err != nil {
 			return err
@@ -72,7 +81,13 @@ func (s *server) HandleCover(w http.ResponseWriter, r *http.Request) (err error)
 		// The browser will continue to use an old/cached and already deleted image if we use ServeFile, at least until
 		// the website has been reloaded. Since that isn't good, we need to do it manually and correctly
 
-		coverFile, err := os.Open(cp)
+		var coverFile fs.File
+		if isMissing {
+			// Need to load this from the asset fs
+			coverFile, err = s.assetFS.Open(cp)
+		} else {
+			coverFile, err = os.Open(cp)
+		}
 		if err != nil {
 			return err
 		}
@@ -94,7 +109,13 @@ func (s *server) HandleCover(w http.ResponseWriter, r *http.Request) (err error)
 
 		w.Header().Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", fn))
 
-		http.ServeContent(w, r, fn, e.LastEdit, coverFile)
+		rs, ok := coverFile.(io.ReadSeeker)
+		if ok {
+			http.ServeContent(w, r, fn, e.LastEdit, rs)
+		} else {
+			return fmt.Errorf("cannot use cover file as io.ReadSeeker (is %T)", coverFile)
+		}
+
 		return nil
 	}
 }
@@ -119,8 +140,6 @@ func (s *server) HandleAudio(w http.ResponseWriter, r *http.Request) (err error)
 	}
 	cp := e.AudioPath()
 
-	// A song's original audio file is never rewritten (trimming only changes playback).
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", store.CleanName(e.Filename(filepath.Ext(e.FileData.Filename)))))
 
 	http.ServeFile(w, r, cp)
@@ -147,13 +166,11 @@ func (s *server) HandleMP3(w http.ResponseWriter, r *http.Request) (err error) {
 		}
 	}
 
-	outName, err := s.m.MP3Path(e)
+	outName, err := e.MP3Path(s.m.GetConfig())
 	if err != nil {
 		return
 	}
 
-	// The MP3 is regenerated after edits; ServeFile's Last-Modified lets clients revalidate.
-	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Content-Type", "audio/mpeg")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", store.CleanName(e.Filename("mp3"))))
 

@@ -1,3 +1,7 @@
-# Generated from the Go API by `make gen`
-frontend/openapi.json linguist-generated
-frontend/src/api/schema.ts linguist-generated
+# Mark generated files as vendored
+*.min.js linguist-vendored
+*.js.map linguist-vendored
+
+*.min.css linguist-vendored
+*.css.map linguist-vendored
+assets/css/bulma* linguist-vendored

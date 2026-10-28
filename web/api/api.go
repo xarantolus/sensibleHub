@@ -1,5 +1,6 @@
 // Package api is the typed HTTP API of sensibleHub. Its OpenAPI document is the
-// source the frontend's client is generated from (see cmd/openapi).
+// source the generated client is built from (see cmd/openapi).
+// The pages' own endpoints stay on /api/v1, so this API lives under /api/v2.
 package api
 
 import (
@@ -10,7 +11,7 @@ import (
 	"github.com/gorilla/mux"
 )
 
-const base = "/api/v1"
+const base = "/api/v2"
 
 type body[T any] struct {
 	Body T

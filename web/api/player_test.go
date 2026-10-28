@@ -25,7 +25,7 @@ func TestNextSongsReturnsOnlySyncedSongsOtherThanCurrent(t *testing.T) {
 	a := newTestAPI(t, syncedSong("aaaa"), song("bbbb", "unsynced"), syncedSong("cccc"), syncedSong("dddd"))
 
 	for range 20 {
-		rec := a.do(http.MethodGet, "/api/v1/player/next?current=aaaa&count=10", "")
+		rec := a.do(http.MethodGet, "/api/v2/player/next?current=aaaa&count=10", "")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d\n%s", rec.Code, rec.Body.String())
 		}
@@ -44,10 +44,10 @@ func TestNextSongsReturnsOnlySyncedSongsOtherThanCurrent(t *testing.T) {
 func TestNextSongsHonoursCount(t *testing.T) {
 	a := newTestAPI(t, syncedSong("aaaa"), syncedSong("bbbb"), syncedSong("cccc"), syncedSong("dddd"))
 
-	if got := decode[NextSongs](t, a.do(http.MethodGet, "/api/v1/player/next?count=2", "")); len(got.Songs) != 2 {
+	if got := decode[NextSongs](t, a.do(http.MethodGet, "/api/v2/player/next?count=2", "")); len(got.Songs) != 2 {
 		t.Errorf("got %d songs, want 2", len(got.Songs))
 	}
-	if got := decode[NextSongs](t, a.do(http.MethodGet, "/api/v1/player/next", "")); len(got.Songs) != 4 {
+	if got := decode[NextSongs](t, a.do(http.MethodGet, "/api/v2/player/next", "")); len(got.Songs) != 4 {
 		t.Errorf("default count should return up to 5 of the 4 songs, got %d", len(got.Songs))
 	}
 }
@@ -55,7 +55,7 @@ func TestNextSongsHonoursCount(t *testing.T) {
 func TestNextSongsFactorsIsAlwaysAnObject(t *testing.T) {
 	a := newTestAPI(t, syncedSong("aaaa"), syncedSong("bbbb"))
 
-	rec := a.do(http.MethodGet, "/api/v1/player/next?count=1", "")
+	rec := a.do(http.MethodGet, "/api/v2/player/next?count=1", "")
 	raw := decode[struct {
 		Songs []map[string]any `json:"songs"`
 	}](t, rec)
@@ -76,7 +76,7 @@ func TestNextSongsFactorsIsAlwaysAnObject(t *testing.T) {
 
 func TestNextSongsEmptyLibraryReturnsEmptyList(t *testing.T) {
 	a := newTestAPI(t)
-	rec := a.do(http.MethodGet, "/api/v1/player/next", "")
+	rec := a.do(http.MethodGet, "/api/v2/player/next", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d\n%s", rec.Code, rec.Body.String())
 	}
@@ -89,7 +89,7 @@ func TestNextSongsEmptyLibraryReturnsEmptyList(t *testing.T) {
 func TestNextSongsRejectsInvalidCount(t *testing.T) {
 	a := newTestAPI(t, syncedSong("aaaa"))
 	for _, q := range []string{"count=0", "count=51", "count=-1"} {
-		rec := a.do(http.MethodGet, "/api/v1/player/next?"+q, "")
+		rec := a.do(http.MethodGet, "/api/v2/player/next?"+q, "")
 		a.expectProblem(rec, http.StatusUnprocessableEntity, "validation")
 	}
 }
@@ -102,7 +102,7 @@ func TestNextSongsPrefersMusicallyFittingSongs(t *testing.T) {
 
 	counts := map[string]int{}
 	for range 200 {
-		got := decode[NextSongs](t, a.do(http.MethodGet, "/api/v1/player/next?current=cur0&count=1", ""))
+		got := decode[NextSongs](t, a.do(http.MethodGet, "/api/v2/player/next?current=cur0&count=1", ""))
 		counts[got.Songs[0].ID]++
 	}
 	if counts["fits"] < 4*counts["clsh"] {
@@ -113,7 +113,7 @@ func TestNextSongsPrefersMusicallyFittingSongs(t *testing.T) {
 func TestAnalysisStatusShape(t *testing.T) {
 	a := newTestAPI(t, song("aaaa", "A"), song("bbbb", "B"))
 
-	rec := a.do(http.MethodGet, "/api/v1/analysis", "")
+	rec := a.do(http.MethodGet, "/api/v2/analysis", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d\n%s", rec.Code, rec.Body.String())
 	}
@@ -140,7 +140,7 @@ func TestSongDetailAnalysisStatus(t *testing.T) {
 	a := newTestAPI(t, song("pend", "Pending"), stale, failed, done)
 
 	get := func(id string) SongDetail {
-		rec := a.do(http.MethodGet, "/api/v1/songs/"+id, "")
+		rec := a.do(http.MethodGet, "/api/v2/songs/"+id, "")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: status = %d\n%s", id, rec.Code, rec.Body.String())
 		}
@@ -176,7 +176,7 @@ func TestSongSummaryLoudnessOnlyForUsableAnalyses(t *testing.T) {
 	done := withAnalysis(song("done", "Done"), music.Analysis{LoudnessLUFS: -12, Timbre: []float64{1}})
 	a := newTestAPI(t, song("pend", "Pending"), failed, done)
 
-	rec := a.do(http.MethodGet, "/api/v1/songs", "")
+	rec := a.do(http.MethodGet, "/api/v2/songs", "")
 	got := map[string]SongSummary{}
 	for _, s := range decode[[]SongSummary](t, rec) {
 		got[s.ID] = s
@@ -193,7 +193,7 @@ func TestReportPlaysUpdatesListeningAndSuggestions(t *testing.T) {
 	a := newTestAPI(t, syncedSong("skipped"), syncedSong("other"))
 
 	at := time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
-	rec := a.do(http.MethodPost, "/api/v1/player/plays", `{"plays":[
+	rec := a.do(http.MethodPost, "/api/v2/player/plays", `{"plays":[
 		{"songId":"skipped","at":"`+at+`","listened":4,"skipped":true},
 		{"songId":"skipped","at":"`+at+`","listened":3,"skipped":true},
 		{"songId":"deleted-meanwhile","at":"`+at+`","listened":200,"skipped":false}
@@ -202,12 +202,12 @@ func TestReportPlaysUpdatesListeningAndSuggestions(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 
-	detail := decode[SongDetail](t, a.do(http.MethodGet, "/api/v1/songs/skipped", ""))
+	detail := decode[SongDetail](t, a.do(http.MethodGet, "/api/v2/songs/skipped", ""))
 	if detail.Listening.Skips <= 0 || detail.Listening.LastSkipped.IsZero() || detail.Listening.Plays != 0 {
 		t.Fatalf("listening %+v", detail.Listening)
 	}
 
-	next := decode[NextSongs](t, a.do(http.MethodGet, "/api/v1/player/next?count=2", ""))
+	next := decode[NextSongs](t, a.do(http.MethodGet, "/api/v2/player/next?count=2", ""))
 	for _, s := range next.Songs {
 		if s.ID == "skipped" && s.Factors["skips"] >= 1 {
 			t.Fatalf("a skipped song must have a skip factor below 1: %+v", s)
@@ -217,5 +217,5 @@ func TestReportPlaysUpdatesListeningAndSuggestions(t *testing.T) {
 
 func TestReportPlaysRejectsInvalidBody(t *testing.T) {
 	a := newTestAPI(t)
-	a.expectProblem(a.do(http.MethodPost, "/api/v1/player/plays", `{"plays":[{"songId":"x","at":"now","listened":-1,"skipped":false}]}`), http.StatusUnprocessableEntity, "validation")
+	a.expectProblem(a.do(http.MethodPost, "/api/v2/player/plays", `{"plays":[{"songId":"x","at":"now","listened":-1,"skipped":false}]}`), http.StatusUnprocessableEntity, "validation")
 }

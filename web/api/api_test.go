@@ -117,7 +117,7 @@ func TestListSongs(t *testing.T) {
 
 	a := newTestAPI(t, unset, trimmed, covered)
 
-	rec := a.do(http.MethodGet, "/api/v1/songs", "")
+	rec := a.do(http.MethodGet, "/api/v2/songs", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d\n%s", rec.Code, rec.Body.String())
 	}
@@ -148,7 +148,7 @@ func TestListSongs(t *testing.T) {
 
 func TestListSongsEmptyIsArray(t *testing.T) {
 	a := newTestAPI(t)
-	rec := a.do(http.MethodGet, "/api/v1/songs", "")
+	rec := a.do(http.MethodGet, "/api/v2/songs", "")
 	if got := strings.TrimSpace(rec.Body.String()); got != "[]" {
 		t.Errorf("body = %s, want []", got)
 	}
@@ -157,7 +157,7 @@ func TestListSongsEmptyIsArray(t *testing.T) {
 func TestGetSongArraysAreNeverNull(t *testing.T) {
 	a := newTestAPI(t, song("aaaa", "Lonely"))
 
-	rec := a.do(http.MethodGet, "/api/v1/songs/aaaa", "")
+	rec := a.do(http.MethodGet, "/api/v2/songs/aaaa", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d\n%s", rec.Code, rec.Body.String())
 	}
@@ -165,7 +165,7 @@ func TestGetSongArraysAreNeverNull(t *testing.T) {
 		t.Errorf("related should be an empty array: %s", rec.Body.String())
 	}
 
-	rec = a.do(http.MethodGet, "/api/v1/listings/unsynced", "")
+	rec = a.do(http.MethodGet, "/api/v2/listings/unsynced", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d\n%s", rec.Code, rec.Body.String())
 	}
@@ -173,7 +173,7 @@ func TestGetSongArraysAreNeverNull(t *testing.T) {
 		t.Errorf("listing contains null: %s", rec.Body.String())
 	}
 
-	rec = a.do(http.MethodGet, "/api/v1/search?q=nothingmatchesthis", "")
+	rec = a.do(http.MethodGet, "/api/v2/search?q=nothingmatchesthis", "")
 	if !strings.Contains(rec.Body.String(), `"songIds":[]`) {
 		t.Errorf("search without matches should return an empty array: %s", rec.Body.String())
 	}
@@ -181,7 +181,7 @@ func TestGetSongArraysAreNeverNull(t *testing.T) {
 
 func TestGetUnknownSong(t *testing.T) {
 	a := newTestAPI(t)
-	p := a.expectProblem(a.do(http.MethodGet, "/api/v1/songs/nope", ""), http.StatusNotFound, "not_found")
+	p := a.expectProblem(a.do(http.MethodGet, "/api/v2/songs/nope", ""), http.StatusNotFound, "not_found")
 	if p.Resource != "song" {
 		t.Errorf("resource = %q, want song", p.Resource)
 	}
@@ -189,7 +189,7 @@ func TestGetUnknownSong(t *testing.T) {
 
 func TestUnknownListingIsRejected(t *testing.T) {
 	a := newTestAPI(t)
-	a.expectProblem(a.do(http.MethodGet, "/api/v1/listings/bogus", ""), http.StatusUnprocessableEntity, "validation")
+	a.expectProblem(a.do(http.MethodGet, "/api/v2/listings/bogus", ""), http.StatusUnprocessableEntity, "validation")
 }
 
 func TestUpdateSong(t *testing.T) {
@@ -199,13 +199,13 @@ func TestUpdateSong(t *testing.T) {
 	orig.MusicData.Artist = "Someone"
 	a := newTestAPI(t, orig)
 
-	rec := a.do(http.MethodPut, "/api/v1/songs/aaaa",
+	rec := a.do(http.MethodPut, "/api/v2/songs/aaaa",
 		`{"title":"  New  ","artist":"Other","album":"LP","start":5,"end":50,"sync":true}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d\n%s", rec.Code, rec.Body.String())
 	}
 
-	got := decode[SongSummary](t, a.do(http.MethodGet, "/api/v1/songs/aaaa", ""))
+	got := decode[SongSummary](t, a.do(http.MethodGet, "/api/v2/songs/aaaa", ""))
 	if got.Title != "New" || got.Artist != "Other" || got.Album != "LP" {
 		t.Errorf("tags not updated: %+v", got)
 	}
@@ -221,7 +221,7 @@ func TestUpdateSongRejectsInvalidInput(t *testing.T) {
 	a := newTestAPI(t, song("aaaa", "Keep"))
 
 	t.Run("start not before end", func(t *testing.T) {
-		rec := a.do(http.MethodPut, "/api/v1/songs/aaaa", editJSON("X", 50, 50))
+		rec := a.do(http.MethodPut, "/api/v2/songs/aaaa", editJSON("X", 50, 50))
 		p := a.expectProblem(rec, http.StatusUnprocessableEntity, "validation")
 		found := false
 		for _, e := range p.Errors {
@@ -235,21 +235,21 @@ func TestUpdateSongRejectsInvalidInput(t *testing.T) {
 	})
 
 	t.Run("end beyond duration", func(t *testing.T) {
-		rec := a.do(http.MethodPut, "/api/v1/songs/aaaa", editJSON("X", 0, 101))
+		rec := a.do(http.MethodPut, "/api/v2/songs/aaaa", editJSON("X", 0, 101))
 		a.expectProblem(rec, http.StatusUnprocessableEntity, "validation")
 	})
 
 	t.Run("empty title", func(t *testing.T) {
-		rec := a.do(http.MethodPut, "/api/v1/songs/aaaa", editJSON("", 0, 10))
+		rec := a.do(http.MethodPut, "/api/v2/songs/aaaa", editJSON("", 0, 10))
 		a.expectProblem(rec, http.StatusUnprocessableEntity, "validation")
 	})
 
 	t.Run("blank title", func(t *testing.T) {
-		rec := a.do(http.MethodPut, "/api/v1/songs/aaaa", editJSON("   ", 0, 10))
+		rec := a.do(http.MethodPut, "/api/v2/songs/aaaa", editJSON("   ", 0, 10))
 		a.expectProblem(rec, http.StatusUnprocessableEntity, "validation")
 	})
 
-	got := decode[SongSummary](t, a.do(http.MethodGet, "/api/v1/songs/aaaa", ""))
+	got := decode[SongSummary](t, a.do(http.MethodGet, "/api/v2/songs/aaaa", ""))
 	if got.Title != "Keep" {
 		t.Errorf("rejected edits must not change the song, title is %q", got.Title)
 	}
@@ -257,23 +257,23 @@ func TestUpdateSongRejectsInvalidInput(t *testing.T) {
 
 func TestUpdateUnknownSong(t *testing.T) {
 	a := newTestAPI(t)
-	rec := a.do(http.MethodPut, "/api/v1/songs/nope", editJSON("X", 0, 10))
+	rec := a.do(http.MethodPut, "/api/v2/songs/nope", editJSON("X", 0, 10))
 	a.expectProblem(rec, http.StatusNotFound, "not_found")
 }
 
 func TestAbortWithoutDownload(t *testing.T) {
 	a := newTestAPI(t)
-	a.expectProblem(a.do(http.MethodDelete, "/api/v1/downloads/current", ""), http.StatusConflict, "not_downloading")
+	a.expectProblem(a.do(http.MethodDelete, "/api/v2/downloads/current", ""), http.StatusConflict, "not_downloading")
 }
 
 func TestDeleteSong(t *testing.T) {
 	a := newTestAPI(t, song("aaaa", "Gone"))
 
-	if rec := a.do(http.MethodDelete, "/api/v1/songs/aaaa", ""); rec.Code != http.StatusNoContent {
+	if rec := a.do(http.MethodDelete, "/api/v2/songs/aaaa", ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204\n%s", rec.Code, rec.Body.String())
 	}
-	a.expectProblem(a.do(http.MethodGet, "/api/v1/songs/aaaa", ""), http.StatusNotFound, "not_found")
-	a.expectProblem(a.do(http.MethodDelete, "/api/v1/songs/aaaa", ""), http.StatusNotFound, "not_found")
+	a.expectProblem(a.do(http.MethodGet, "/api/v2/songs/aaaa", ""), http.StatusNotFound, "not_found")
+	a.expectProblem(a.do(http.MethodDelete, "/api/v2/songs/aaaa", ""), http.StatusNotFound, "not_found")
 }
 
 func nextEvent(t *testing.T, events <-chan store.Event) store.Event {
@@ -295,13 +295,13 @@ func TestMutationsPublishEvents(t *testing.T) {
 	events, cancel := a.manager.Subscribe()
 	defer cancel()
 
-	a.do(http.MethodPut, "/api/v1/songs/aaaa", editJSON("Renamed", 0, 10))
+	a.do(http.MethodPut, "/api/v2/songs/aaaa", editJSON("Renamed", 0, 10))
 	updated, ok := nextEvent(t, events).(store.SongUpdated)
 	if !ok || updated.Song.ID != "aaaa" || updated.Song.MusicData.Title != "Renamed" {
 		t.Errorf("want SongUpdated for aaaa with the new title, got %+v", updated)
 	}
 
-	a.do(http.MethodDelete, "/api/v1/songs/aaaa", "")
+	a.do(http.MethodDelete, "/api/v2/songs/aaaa", "")
 	deleted, ok := nextEvent(t, events).(store.SongDeleted)
 	if !ok || deleted.ID != "aaaa" {
 		t.Errorf("want SongDeleted for aaaa, got %+v", deleted)

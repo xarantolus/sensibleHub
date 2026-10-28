@@ -4,7 +4,6 @@ import (
 	"context"
 	"embed"
 	"flag"
-	"io/fs"
 	"log"
 	"os/exec"
 
@@ -21,10 +20,13 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-// The frontend must be built before compiling (make build, or make frontend-build).
-//
-//go:embed all:frontend/dist
-var frontendFS embed.FS
+var (
+	//go:embed templates
+	templateFS embed.FS
+
+	//go:embed assets
+	assetFS embed.FS
+)
 
 func main() {
 	var (
@@ -85,6 +87,7 @@ func main() {
 	// That way they aren't all generated on the first load of the /songs page
 	go manager.GenerateCoverPreviews()
 
+	// Keep analysing the library in the background for the API
 	manager.StartAnalysis(context.Background())
 
 	// Start the FTP server
@@ -96,11 +99,7 @@ func main() {
 	}()
 
 	// And the web server of course
-	spa, err := fs.Sub(frontendFS, "frontend/dist")
-	if err != nil {
-		panic("while loading the frontend: " + err.Error())
-	}
-	err = web.RunServer(manager, cfg, spa)
+	err = web.RunServer(manager, cfg, assetFS, templateFS, *flagDebug)
 	if err != nil {
 		panic("while running web server: " + err.Error())
 	}
